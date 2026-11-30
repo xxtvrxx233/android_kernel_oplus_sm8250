@@ -4,6 +4,14 @@ name: Build kernel (pluggable)
 on:
   workflow_dispatch:
     inputs:
+      brand:
+        description: 'Build target brand'
+        required: true
+        type: choice
+        default: 'oppo_realme'
+        options:
+          - 'oppo_realme'
+          - 'oneplus'
       enable_ksu:
         description: 'Integrate KernelSU (true = BakaSU, false = none)'
         required: true
@@ -30,6 +38,7 @@ on:
         default: false
 
 env:
+  BRAND_SHOW_FLAG: ${{ github.event.inputs.brand == 'oneplus' && 'oneplus' || '' }}
   ENABLE_KSU: ${{ github.event.inputs.enable_ksu || 'false' }}
   DROIDSPACES: ${{ github.event.inputs.droidspaces || 'off' }}
   REKERNEL: ${{ github.event.inputs.rekernel || 'false' }}
@@ -74,13 +83,14 @@ jobs:
         uses: hendrikmuhs/ccache-action@v1.2.24
         with:
           max-size: "4G"
-          key: kernel-ccache-${{ runner.os }}-${{ env.ENABLE_KSU }}-${{ env.DROIDSPACES }}-${{ env.REKERNEL }}-${{ env.NOMOUNT }}
+          key: kernel-ccache-${{ runner.os }}-${{ env.ENABLE_KSU }}-${{ env.DROIDSPACES }}-${{ env.REKERNEL }}-${{ env.NOMOUNT }}-${{ github.event.inputs.brand || 'oppo_realme' }}
           restore-keys: |
             kernel-ccache-${{ runner.os }}-${{ env.ENABLE_KSU }}-
             kernel-ccache-${{ runner.os }}-
 
       - name: Show selected integrations
         run: |
+          echo "Build target: ${BRAND_SHOW_FLAG:-oppo_realme}"
           echo "ENABLE_KSU=$ENABLE_KSU"
           echo "DROIDSPACES=$DROIDSPACES"
           echo "REKERNEL=$REKERNEL"
@@ -92,6 +102,9 @@ jobs:
           name="mysterious"
           if [ "$ENABLE_KSU" = "true" ]; then
             name="BakaSU-$name"
+          fi
+          if [ "$BRAND_SHOW_FLAG" = "oneplus" ]; then
+            name="$name-oneplus"
           fi
           if [ -n "$DROIDSPACES" ] && [ "$DROIDSPACES" != "off" ]; then
             name="$name-droidspaces"
