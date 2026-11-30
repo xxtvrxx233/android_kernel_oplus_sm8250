@@ -1765,9 +1765,6 @@ static int __do_execve_file(int fd, struct filename *filename,
 	struct files_struct *displaced;
 	int retval;
 
-	if (IS_ERR(filename))
-		return PTR_ERR(filename);
-
 	/*
 	 * We move the actual failure in case of RLIMIT_NPROC excess from
 	 * set*uid() to execve() because too many poorly written programs
@@ -1775,10 +1772,8 @@ static int __do_execve_file(int fd, struct filename *filename,
 	 * whether NPROC limit is still exceeded.
 	 */
 	if ((current->flags & PF_NPROC_EXCEEDED) &&
-	    atomic_read(&current_user()->processes) > rlimit(RLIMIT_NPROC)) {
-		retval = -EAGAIN;
-		goto out_ret;
-	}
+	    atomic_read(&current_user()->processes) > rlimit(RLIMIT_NPROC))
+		return -EAGAIN;
 
 	/* We're below the limit (still or again), so we don't want to make
 	 * further execve() calls fail. */
@@ -1786,7 +1781,7 @@ static int __do_execve_file(int fd, struct filename *filename,
 
 	retval = unshare_files(&displaced);
 	if (retval)
-		goto out_ret;
+		return retval;
 
 	retval = -ENOMEM;
 	bprm = kzalloc(sizeof(*bprm), GFP_KERNEL);
@@ -1893,8 +1888,6 @@ static int __do_execve_file(int fd, struct filename *filename,
 	task_numa_free(current, false);
 	free_bprm(bprm);
 	kfree(pathbuf);
-	if (filename)
-		putname(filename);
 	if (displaced)
 		put_files_struct(displaced);
 	return retval;
@@ -1916,9 +1909,6 @@ out_free:
 out_files:
 	if (displaced)
 		reset_files_struct(displaced);
-out_ret:
-	if (filename)
-		putname(filename);
 	return retval;
 }
 
@@ -1936,19 +1926,20 @@ static int do_execveat_common(int fd, struct filename *filename,
 			      struct user_arg_ptr envp,
 			      int flags)
 {
-#ifdef CONFIG_KSU_MANUAL_HOOK
 	int retval;
 
+	if (IS_ERR(filename))
+		return PTR_ERR(filename);
+
+#ifdef CONFIG_KSU_MANUAL_HOOK
 	ksu_handle_execveat(&fd, &filename, &argv, &envp, &flags);
-
-	retval = __do_execve_file(fd, filename, argv, envp, flags, NULL);
-
-	ksu_handle_post_execveat(&fd, &filename, &argv, &envp, &flags, &retval);
-
-	return retval;
-#else
-	return __do_execve_file(fd, filename, argv, envp, flags, NULL);
 #endif
+	retval = __do_execve_file(fd, filename, argv, envp, flags, NULL);
+#ifdef CONFIG_KSU_MANUAL_HOOK
+	ksu_handle_post_execveat(&fd, &filename, &argv, &envp, &flags, &retval);
+#endif
+	putname(filename);
+	return retval;
 }
 
 int do_execve_file(struct file *file, void *__argv, void *__envp)
