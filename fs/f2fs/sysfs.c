@@ -51,6 +51,7 @@ struct f2fs_attr {
 	int struct_type;
 	int offset;
 	int id;
+	int size;
 };
 
 static ssize_t f2fs_sbi_show(struct f2fs_attr *a,
@@ -245,11 +246,53 @@ static ssize_t avg_vblocks_show(struct f2fs_attr *a,
 }
 #endif
 
+static ssize_t __sbi_show_value(struct f2fs_attr *a,
+		struct f2fs_sb_info *sbi, char *buf,
+		unsigned char *value)
+{
+	switch (a->size) {
+	case 1:
+		return sysfs_emit(buf, "%u\n", *(u8 *)value);
+	case 2:
+		return sysfs_emit(buf, "%u\n", *(u16 *)value);
+	case 4:
+		return sysfs_emit(buf, "%u\n", *(u32 *)value);
+	case 8:
+		return sysfs_emit(buf, "%llu\n", *(u64 *)value);
+	default:
+		f2fs_bug_on(sbi, 1);
+		return sysfs_emit(buf,
+				"show sysfs node value with wrong type\n");
+	}
+}
+
+static void __sbi_store_value(struct f2fs_attr *a,
+			struct f2fs_sb_info *sbi,
+			unsigned char *value, unsigned long long val)
+{
+	switch (a->size) {
+	case 1:
+		*(u8 *)value = val;
+		break;
+	case 2:
+		*(u16 *)value = val;
+		break;
+	case 4:
+		*(u32 *)value = val;
+		break;
+	case 8:
+		*(u64 *)value = val;
+		break;
+	default:
+		f2fs_bug_on(sbi, 1);
+		f2fs_err(sbi, "store sysfs node value with wrong type");
+	}
+}
+
 static ssize_t f2fs_sbi_show(struct f2fs_attr *a,
 			struct f2fs_sb_info *sbi, char *buf)
 {
 	unsigned char *ptr = NULL;
-	unsigned int *ui;
 
 	ptr = __struct_ptr(sbi, a->struct_type);
 	if (!ptr)
@@ -329,9 +372,7 @@ static ssize_t f2fs_sbi_show(struct f2fs_attr *a,
 #endif
 #endif
 
-	ui = (unsigned int *)(ptr + a->offset);
-
-	return sprintf(buf, "%u\n", *ui);
+	return __sbi_show_value(a, sbi, buf, ptr + a->offset);
 }
 
 static ssize_t __sbi_store(struct f2fs_attr *a,
@@ -577,7 +618,7 @@ out:
 #endif
 #endif
 
-	*ui = (unsigned int)t;
+	__sbi_store_value(a, sbi, ptr + a->offset, t);
 
 	return count;
 }
@@ -699,19 +740,21 @@ static ssize_t f2fs_may_compr_store(struct f2fs_attr *a,
 	return count;
 }
 
-#define F2FS_ATTR_OFFSET(_struct_type, _name, _mode, _show, _store, _offset) \
+#define F2FS_ATTR_OFFSET(_struct_type, _name, _mode, _show, _store, _offset, _size) \
 static struct f2fs_attr f2fs_attr_##_name = {			\
 	.attr = {.name = __stringify(_name), .mode = _mode },	\
 	.show	= _show,					\
 	.store	= _store,					\
 	.struct_type = _struct_type,				\
-	.offset = _offset					\
+	.offset = _offset,					\
+	.size = _size					\
 }
 
 #define F2FS_RW_ATTR(struct_type, struct_name, name, elname)	\
 	F2FS_ATTR_OFFSET(struct_type, name, 0644,		\
 		f2fs_sbi_show, f2fs_sbi_store,			\
-		offsetof(struct struct_name, elname))
+		offsetof(struct struct_name, elname),		\
+		sizeof_field(struct struct_name, elname))
 
 #define F2FS_GENERAL_RO_ATTR(name) \
 static struct f2fs_attr f2fs_attr_##name = __ATTR(name, 0444, name##_show, NULL)
@@ -736,6 +779,7 @@ static struct f2fs_attr f2fs_attr_##_name = {			\
 	.show = f2fs_sbi_show,					\
 	.struct_type = _struct_type,				\
 	.offset = offsetof(struct _struct_name, _elname),       \
+	.size = sizeof_field(struct _struct_name, _elname),	\
 }
 
 F2FS_RW_ATTR(GC_THREAD, f2fs_gc_kthread, gc_urgent_sleep_time,
@@ -788,9 +832,11 @@ F2FS_RW_ATTR(F2FS_SBI, f2fs_super_block, extension_list, extension_list);
  * 2020-1-14, add for oDiscard decoupling
  */
 F2FS_ATTR_OFFSET(F2FS_SBI, fsync_protect, 0666, f2fs_sbi_show, f2fs_sbi_store,
-		 offsetof(struct f2fs_sb_info, fsync_protect));
+		 offsetof(struct f2fs_sb_info, fsync_protect),
+		 sizeof_field(struct f2fs_sb_info, fsync_protect));
 F2FS_ATTR_OFFSET(F2FS_SBI, dpolicy_expect, 0666, f2fs_sbi_show, f2fs_sbi_store,
-		 offsetof(struct f2fs_sb_info, dpolicy_expect));
+		 offsetof(struct f2fs_sb_info, dpolicy_expect),
+		 sizeof_field(struct f2fs_sb_info, dpolicy_expect));
 #endif
 #ifdef CONFIG_F2FS_GRADING_SSR
 F2FS_RW_ATTR(F2FS_HOT_COLD_PARAMS, f2fs_hot_cold_params, hc_hot_data_lower_limit, hot_data_lower_limit);
