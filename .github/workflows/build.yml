@@ -5,6 +5,11 @@ on:
     branches: [ mysterious-c17 ]
   workflow_dispatch:
 
+env:
+  DROIDSPACES: extend
+  REKERNEL: "false"
+  NOMOUNT: "true"
+
 jobs:
   build:
     runs-on: ubuntu-24.04
