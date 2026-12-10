@@ -27,7 +27,7 @@ fi
 
 # ---- BakaSU ----
 echo ">>> Installing BakaSU..."
-curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" | bash
+curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/dev/kernel/setup.sh" | bash -s -- dev
 KSU_DIR="$KERNEL_ROOT/KernelSU"
 
 BASE_VER=$(grep -oE 'expr [0-9]+' "$KSU_DIR/kernel/Kbuild" | awk '{print $2}' || echo "30000")
