@@ -66,6 +66,6 @@ jobs:
       - name: Upload Build log
         uses: actions/upload-artifact@v7
         with:
-          name: build-log
+          archive: false
           path: build.log
 
