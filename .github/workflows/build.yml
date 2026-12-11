@@ -55,6 +55,9 @@ jobs:
         run: |
           chmod +x ./ci/build_ci.sh
           ./ci/build_ci.sh
+        env:
+          KBUILD_BUILD_USER: "xxtvrxx233"
+          KBUILD_BUILD_HOST: "Github-actions"
 
       - name: Pack & Upload AnyKernel3 zip
         uses: actions/upload-artifact@v7
